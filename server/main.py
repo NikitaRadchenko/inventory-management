@@ -1,7 +1,10 @@
+import threading
+from datetime import datetime, timedelta
+from decimal import Decimal, ROUND_HALF_UP
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders
 
 app = FastAPI(title="Factory Inventory Management System")
@@ -89,6 +92,9 @@ class DemandForecast(BaseModel):
     forecasted_demand: int
     trend: str
     period: str
+    # Procurement price and supplier lead time, used by the restocking flow
+    unit_cost: Optional[float] = Field(None, gt=0)
+    lead_time_days: Optional[int] = Field(None, gt=0)
 
 class BacklogItem(BaseModel):
     id: str
@@ -119,6 +125,84 @@ class CreatePurchaseOrderRequest(BaseModel):
     unit_cost: float
     expected_delivery_date: str
     notes: Optional[str] = None
+
+class RestockingRequestItem(BaseModel):
+    sku: str
+    quantity: int = Field(gt=0)
+
+class CreateRestockingOrderRequest(BaseModel):
+    budget: float = Field(gt=0, allow_inf_nan=False)
+    items: List[RestockingRequestItem]
+
+class RestockingOrderItem(BaseModel):
+    sku: str
+    name: str
+    quantity: int
+    unit_cost: float
+    line_total: float
+
+class RestockingOrder(BaseModel):
+    id: str
+    order_number: str
+    items: List[RestockingOrderItem]
+    total_cost: float
+    budget: float
+    lead_time_days: int
+    order_date: str
+    expected_delivery: str
+    status: str
+
+class RestockingShortage(BaseModel):
+    sku: str
+    name: str
+    unit_cost: Optional[float] = None
+    lead_time_days: Optional[int] = None
+    forecasted_demand: int
+    on_hand: int
+    outstanding: int
+    shortage: int
+
+# Submitted restocking orders (in memory only, kept separate from `orders` so
+# dashboard and report numbers are not affected)
+restocking_orders: list = []
+restocking_lock = threading.Lock()
+CENTS = Decimal("0.01")
+
+def to_money(value) -> Decimal:
+    """Convert a number to an exact Decimal rounded to cents.
+    Going through str() avoids binary float artifacts such as 0.1 + 0.2."""
+    return Decimal(str(value)).quantize(CENTS, rounding=ROUND_HALF_UP)
+
+def compute_shortages() -> list:
+    """Per forecast SKU: shortage = forecasted demand - stock on hand (all warehouses)
+    - quantity already requested in submitted restocking orders (outstanding).
+    There is no goods-receiving step, so every submitted order stays outstanding.
+    The shortage is never negative."""
+    on_hand = {}
+    for item in inventory_items:
+        on_hand[item["sku"]] = on_hand.get(item["sku"], 0) + item["quantity_on_hand"]
+
+    outstanding = {}
+    for order in restocking_orders:
+        for line in order["items"]:
+            outstanding[line["sku"]] = outstanding.get(line["sku"], 0) + line["quantity"]
+
+    result = []
+    for forecast in demand_forecasts:
+        sku = forecast["item_sku"]
+        stock = on_hand.get(sku, 0)
+        pending = outstanding.get(sku, 0)
+        result.append({
+            "sku": sku,
+            "name": forecast["item_name"],
+            "unit_cost": forecast.get("unit_cost"),
+            "lead_time_days": forecast.get("lead_time_days"),
+            "forecasted_demand": forecast["forecasted_demand"],
+            "on_hand": stock,
+            "outstanding": pending,
+            "shortage": max(forecast["forecasted_demand"] - stock - pending, 0),
+        })
+    return result
 
 # API endpoints
 @app.get("/")
@@ -303,6 +387,99 @@ def get_monthly_trends():
     result = list(months.values())
     result.sort(key=lambda x: x['month'])
     return result
+
+@app.get("/api/restocking/shortages", response_model=List[RestockingShortage])
+def get_restocking_shortages():
+    """Remaining shortage per forecast SKU, net of stock and outstanding restocking orders"""
+    return compute_shortages()
+
+@app.get("/api/restocking-orders", response_model=List[RestockingOrder])
+def get_restocking_orders():
+    """Submitted restocking orders, newest first"""
+    return list(reversed(restocking_orders))
+
+@app.post("/api/restocking-orders", response_model=RestockingOrder, status_code=201)
+def create_restocking_order(request: CreateRestockingOrderRequest):
+    """Submit a restocking order.
+
+    Prices and lead times are always taken from demand_forecasts (the authoritative
+    procurement price for this MVP); client-supplied prices are never used, and the
+    inventory unit_cost field is ignored here.
+    Errors: 400 invalid request or over budget, 409 quantity exceeds remaining shortage.
+    """
+    if not request.items:
+        raise HTTPException(status_code=400, detail="Order must contain at least one item")
+
+    skus = [item.sku for item in request.items]
+    if len(set(skus)) != len(skus):
+        raise HTTPException(status_code=400, detail="Duplicate SKUs in order")
+
+    forecasts = {f["item_sku"]: f for f in demand_forecasts}
+
+    # Validate catalog data and compute exact money amounts
+    lines = []
+    for item in request.items:
+        forecast = forecasts.get(item.sku)
+        if forecast is None:
+            raise HTTPException(status_code=400, detail=f"Unknown SKU {item.sku}")
+        unit_cost = forecast.get("unit_cost")
+        lead_time = forecast.get("lead_time_days")
+        if not unit_cost or unit_cost <= 0 or not lead_time or lead_time <= 0:
+            raise HTTPException(status_code=400, detail=f"SKU {item.sku} has no valid price or lead time")
+        price = to_money(unit_cost)
+        lines.append({
+            "sku": item.sku,
+            "name": forecast["item_name"],
+            "quantity": item.quantity,
+            "unit_cost": price,
+            "line_total": price * item.quantity,
+            "lead_time_days": lead_time,
+        })
+
+    total_cost = sum((line["line_total"] for line in lines), Decimal("0"))
+    if total_cost > Decimal(str(request.budget)):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Order total {total_cost} exceeds budget {request.budget}"
+        )
+
+    # The lock makes the shortage check and the append one step, so two concurrent
+    # submissions cannot both claim the same remaining shortage
+    with restocking_lock:
+        remaining = {s["sku"]: s["shortage"] for s in compute_shortages()}
+        for line in lines:
+            if line["quantity"] > remaining[line["sku"]]:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Quantity {line['quantity']} for {line['sku']} exceeds remaining shortage {remaining[line['sku']]}"
+                )
+
+        now = datetime.now().replace(microsecond=0)
+        lead_time_days = max(line["lead_time_days"] for line in lines)
+        sequence = len(restocking_orders) + 1
+        order = {
+            "id": str(sequence),
+            "order_number": f"RST-{now.year}-{sequence:04d}",
+            "items": [
+                {
+                    "sku": line["sku"],
+                    "name": line["name"],
+                    "quantity": line["quantity"],
+                    "unit_cost": float(line["unit_cost"]),
+                    "line_total": float(line["line_total"]),
+                }
+                for line in lines
+            ],
+            "total_cost": float(total_cost),
+            "budget": request.budget,
+            # The order arrives when its slowest item arrives
+            "lead_time_days": lead_time_days,
+            "order_date": now.isoformat(),
+            "expected_delivery": (now + timedelta(days=lead_time_days)).isoformat(),
+            "status": "Submitted",
+        }
+        restocking_orders.append(order)
+    return order
 
 if __name__ == "__main__":
     import uvicorn

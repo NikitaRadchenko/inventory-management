@@ -6,6 +6,7 @@ export default {
     orders: '注文',
     finance: '財務',
     demandForecast: '需要予測',
+    restocking: '補充発注',
     companyName: '触媒コンポーネンツ',
     subtitle: '在庫管理システム'
   },
@@ -126,7 +127,48 @@ export default {
       status: 'ステータス',
       expectedDelivery: '予定配達日',
       actualDelivery: '実際の配達日'
+    },
+    submittedOrders: {
+      title: '発注済みの補充注文',
+      orderNumber: '注文番号',
+      submitted: '発注日',
+      items: '品目',
+      total: '合計 (USD)',
+      leadTime: 'リードタイム',
+      expectedDelivery: '納品予定日',
+      days: '{count}日',
+      empty: '発注済みの補充注文はありません'
     }
+  },
+
+  // 補充発注
+  restocking: {
+    title: '補充発注',
+    description: '予測される不足分に対する補充発注を予算内で推奨・発注します（金額はすべてUSD）',
+    budgetLabel: '補充予算 (USD)',
+    maxBudget: '上限',
+    recommendedItems: '推奨品目',
+    table: {
+      item: '品目',
+      sku: 'SKU',
+      shortage: '不足数',
+      unitCost: '単価 (USD)',
+      quantity: '数量',
+      lineTotal: '小計 (USD)',
+      leadTime: 'リードタイム（日）'
+    },
+    orderTotal: '発注合計 (USD)',
+    remainingBudget: '残り予算 (USD)',
+    orderLeadTime: '発注リードタイム（日）',
+    placeOrder: '発注する',
+    placing: '発注中...',
+    success: '発注 {orderNumber} を送信しました。リードタイム: {days}日',
+    viewOrders: '注文を表示',
+    cappedByShortage: '残りの不足数に制限されました ({max})',
+    cappedByBudget: '予算により制限されました ({max})',
+    empty: '補充が必要な品目はありません',
+    errorPrefix: 'エラー',
+    validationError: '発注を検証できませんでした。数量を確認して再試行してください。'
   },
 
   // Finance/Spending

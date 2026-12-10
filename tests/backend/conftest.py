@@ -61,3 +61,12 @@ def sample_order():
         "total_value": 87799.5,
         "actual_delivery": "2025-01-20T10:19:00"
     }
+
+
+@pytest.fixture(autouse=True)
+def reset_restocking_orders():
+    """Restocking orders live in memory and would otherwise leak between tests."""
+    import main
+    main.restocking_orders.clear()
+    yield
+    main.restocking_orders.clear()

@@ -6,6 +6,7 @@ export default {
     orders: 'Orders',
     finance: 'Finance',
     demandForecast: 'Demand Forecast',
+    restocking: 'Restocking',
     companyName: 'Catalyst Components',
     subtitle: 'Inventory Management System'
   },
@@ -126,7 +127,48 @@ export default {
       status: 'Status',
       expectedDelivery: 'Expected Delivery',
       actualDelivery: 'Actual Delivery'
+    },
+    submittedOrders: {
+      title: 'Submitted Orders',
+      orderNumber: 'Order Number',
+      submitted: 'Submitted',
+      items: 'Items',
+      total: 'Total (USD)',
+      leadTime: 'Lead Time',
+      expectedDelivery: 'Expected Delivery',
+      days: '{count} days',
+      empty: 'No restocking orders submitted yet'
     }
+  },
+
+  // Restocking
+  restocking: {
+    title: 'Restocking',
+    description: 'Recommend and place restocking orders for forecasted shortages within a budget (all amounts in USD)',
+    budgetLabel: 'Restocking Budget (USD)',
+    maxBudget: 'Max',
+    recommendedItems: 'Recommended Items',
+    table: {
+      item: 'Item',
+      sku: 'SKU',
+      shortage: 'Shortage',
+      unitCost: 'Unit Cost (USD)',
+      quantity: 'Quantity',
+      lineTotal: 'Line Total (USD)',
+      leadTime: 'Lead Time (days)'
+    },
+    orderTotal: 'Order Total (USD)',
+    remainingBudget: 'Remaining Budget (USD)',
+    orderLeadTime: 'Order Lead Time (days)',
+    placeOrder: 'Place Order',
+    placing: 'Placing...',
+    success: 'Order {orderNumber} submitted. Lead time: {days} days.',
+    viewOrders: 'View orders',
+    cappedByShortage: 'Capped at remaining shortage ({max})',
+    cappedByBudget: 'Capped by budget ({max})',
+    empty: 'No items need restocking',
+    errorPrefix: 'Error',
+    validationError: 'The order could not be validated. Please review the quantities and try again.'
   },
 
   // Finance/Spending
