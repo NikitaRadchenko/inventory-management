@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Архитектура: Factory Inventory Management</title>
+<style>
+  :root { --bg:#f8fafc; --card:#fff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+          --green:#16a34a; --blue:#2563eb; --yellow:#ca8a04; --red:#dc2626; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  header { background:var(--ink); color:#fff; padding:36px 16px; }
+  .wrap { max-width:1040px; margin:0 auto; padding:0 16px; }
+  header h1 { margin:0 0 6px; font-size:26px; }
+  header p { margin:0; color:#cbd5e1; }
+  section { margin:32px 0; }
+  h2 { font-size:18px; margin:0 0 14px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+  .grid { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; }
+  .card h3 { margin:0 0 6px; font-size:15px; }
+  .card p, .card li { color:var(--muted); font-size:14px; margin:0; }
+  .card ul { margin:6px 0 0; padding-left:18px; }
+  .tag { display:inline-block; font-size:12px; padding:1px 8px; border-radius:10px;
+         background:#eff6ff; color:var(--blue); margin-bottom:8px; }
+  .tag.g { background:#f0fdf4; color:var(--green); }
+  .tag.y { background:#fefce8; color:var(--yellow); }
+  /* Диаграмма слоёв */
+  .layers { display:flex; align-items:stretch; gap:10px; flex-wrap:wrap; }
+  .layer { flex:1 1 220px; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px; }
+  .layer h3 { margin:0 0 4px; font-size:14px; }
+  .layer small { color:var(--muted); display:block; font-size:12.5px; }
+  .arrow { align-self:center; color:var(--muted); font-size:12px; text-align:center; flex:0 0 90px; }
+  .arrow b { display:block; font-size:20px; color:var(--ink); }
+  /* Поток данных */
+  ol.flow { list-style:none; counter-reset:s; margin:0; padding:0; }
+  ol.flow li { counter-increment:s; position:relative; background:var(--card); border:1px solid var(--line);
+               border-radius:8px; padding:12px 14px 12px 52px; margin-bottom:10px; }
+  ol.flow li::before { content:counter(s); position:absolute; left:14px; top:12px; width:26px; height:26px;
+               border-radius:50%; background:var(--ink); color:#fff; text-align:center; line-height:26px; font-size:13px; }
+  ol.flow b { display:block; }
+  ol.flow span { color:var(--muted); font-size:14px; }
+  code { background:#f1f5f9; padding:1px 5px; border-radius:4px; font-size:13px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  th, td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); font-size:14px; vertical-align:top; }
+  th { background:#f1f5f9; color:var(--muted); font-weight:600; }
+  tr:last-child td { border-bottom:0; }
+  .tablewrap { overflow-x:auto; }
+  .warn { border-left:4px solid var(--yellow); }
+  footer { color:var(--muted); font-size:13px; padding:8px 0 40px; }
+  @media (max-width:700px) { .arrow { flex-basis:100%; } .arrow b { transform:rotate(90deg); display:inline-block; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Factory Inventory Management System</h1>
+    <p>Архитектура демо-приложения: Vue 3 + FastAPI, данные в памяти (без базы данных)</p>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section>
+  <h2>1. Общая архитектура</h2>
+  <div class="layers">
+    <div class="layer">
+      <span class="tag">Клиент · порт 3000</span>
+      <h3>Vue 3 SPA</h3>
+      <small>Views, компоненты, composables, vue-router. Фильтры и локализация хранятся в синглтонах.</small>
+    </div>
+    <div class="arrow"><b>&rarr;</b>HTTP GET/POST<br>axios, JSON</div>
+    <div class="layer">
+      <span class="tag g">Сервер · порт 8001</span>
+      <h3>FastAPI</h3>
+      <small><code>server/main.py</code>: маршруты, Pydantic-модели, функции фильтрации, CORS (<code>*</code>).</small>
+    </div>
+    <div class="arrow"><b>&rarr;</b>import при старте</div>
+    <div class="layer">
+      <span class="tag y">Данные</span>
+      <h3>JSON в памяти</h3>
+      <small><code>mock_data.py</code> читает <code>server/data/*.json</code> один раз. Изменения не сохраняются.</small>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>2. Технологический стек</h2>
+  <div class="grid">
+    <div class="card"><h3>Frontend</h3>
+      <ul><li>Vue 3 (Composition API)</li><li>Vite 8 (dev-сервер, сборка)</li><li>vue-router 4</li><li>axios</li><li>Графики: собственный SVG + CSS Grid</li></ul></div>
+    <div class="card"><h3>Backend</h3>
+      <ul><li>Python &ge; 3.11</li><li>FastAPI + Uvicorn</li><li>Pydantic 2 (валидация ответов)</li><li>Менеджер пакетов: uv</li></ul></div>
+    <div class="card"><h3>Данные</h3>
+      <ul><li>7 JSON-файлов в <code>server/data/</code></li><li>Фильтрация на Python в памяти</li><li><code>generate_data.py</code> пересоздаёт данные</li></ul></div>
+    <div class="card"><h3>Тесты и инструменты</h3>
+      <ul><li>pytest + FastAPI TestClient (<code>tests/backend</code>)</li><li>Скрипты <code>scripts/start.sh</code>, <code>stop.sh</code></li><li>Frontend-тестов и линтера нет</li></ul></div>
+  </div>
+</section>
+
+<section>
+  <h2>3. Поток данных</h2>
+  <ol class="flow">
+    <li><b>Пользователь меняет фильтр</b>
+      <span>Четыре фильтра (период, склад, категория, статус заказа) живут в <code>composables/useFilters.js</code> как общие <code>ref</code> на уровне модуля. Их делят все страницы.</span></li>
+    <li><b>View реагирует через <code>watch</code></b>
+      <span>Например, <code>Dashboard.vue</code> следит за четырьмя фильтрами и заново вызывает загрузку. <code>getCurrentFilters()</code> переводит период в параметр <code>month</code>.</span></li>
+    <li><b>Запрос через <code>api.js</code></b>
+      <span>Единственная точка обращения к бэкенду. Параметры со значением <code>all</code> не отправляются. Базовый URL <code>http://localhost:8001/api</code> задан жёстко.</span></li>
+    <li><b>FastAPI фильтрует данные</b>
+      <span><code>apply_filters</code> (склад, категория, статус) и <code>filter_by_month</code> (месяц <code>YYYY-MM</code> или квартал <code>Q1-2025</code>, сравнение по <code>order_date</code>) работают над списками из <code>mock_data</code>.</span></li>
+    <li><b>Валидация и ответ</b>
+      <span><code>response_model</code> на основе Pydantic проверяет структуру и отдаёт JSON. Сводка дашборда считается на лету (стоимость склада, позиции с низким остатком, ожидающие заказы).</span></li>
+    <li><b>Отрисовка на клиенте</b>
+      <span>Сырые данные лежат в <code>ref</code> (<code>allOrders</code>, <code>inventoryItems</code>), а производные значения (графики, KPI, топ товаров) считаются в <code>computed</code>.</span></li>
+  </ol>
+</section>
+
+<section>
+  <h2>4. API (FastAPI)</h2>
+  <div class="tablewrap">
+  <table>
+    <tr><th>Endpoint</th><th>Фильтры</th><th>Назначение</th></tr>
+    <tr><td><code>GET /api/inventory</code>, <code>/{id}</code></td><td>warehouse, category</td><td>Складские позиции</td></tr>
+    <tr><td><code>GET /api/orders</code>, <code>/{id}</code></td><td>warehouse, category, status, month</td><td>Заказы</td></tr>
+    <tr><td><code>GET /api/dashboard/summary</code></td><td>все четыре</td><td>KPI для дашборда</td></tr>
+    <tr><td><code>GET /api/demand</code>, <code>/api/backlog</code></td><td>нет</td><td>Прогноз спроса, невыполненные позиции</td></tr>
+    <tr><td><code>GET /api/spending/*</code></td><td>нет</td><td>summary, monthly, categories, transactions</td></tr>
+    <tr><td><code>GET /api/reports/quarterly</code>, <code>/monthly-trends</code></td><td>нет</td><td>Отчёты</td></tr>
+  </table>
+  </div>
+</section>
+
+<section>
+  <h2>5. Структура фронтенда</h2>
+  <div class="grid">
+    <div class="card"><h3>Страницы (<code>views/</code>)</h3>
+      <p>Dashboard, Inventory, Orders, Demand, Spending, Reports. Маршруты заданы в <code>main.js</code>.</p></div>
+    <div class="card"><h3>Компоненты (<code>components/</code>)</h3>
+      <p>FilterBar, переключатель языка, меню профиля и модальные окна с деталями (товар, склад, затраты, backlog, задачи).</p></div>
+    <div class="card"><h3>Composables</h3>
+      <p><code>useFilters</code> (общие фильтры), <code>useI18n</code> (en/ja, валюта USD/JPY по локали), <code>useAuth</code>.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>6. Что стоит знать (расхождения в коде)</h2>
+  <div class="card warn">
+    <ul>
+      <li><code>api.js</code> вызывает <code>/api/tasks</code> и <code>/api/purchase-orders</code>, но в <code>main.py</code> таких маршрутов нет. Модели <code>PurchaseOrder</code> и данные <code>purchase_orders.json</code> загружаются, но не обслуживаются.</li>
+      <li>Файл <code>views/Backlog.vue</code> существует, но маршрута <code>/backlog</code> в <code>main.js</code> нет.</li>
+      <li>CORS открыт для всех источников, аутентификации нет. Это допустимо только для локальной демонстрации.</li>
+    </ul>
+  </div>
+</section>
+
+<footer>Сформировано по исходному коду репозитория. Файл: <code>docs/architecture.html</code>.</footer>
+</main>
+</body>
+</html>

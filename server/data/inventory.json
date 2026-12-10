@@ -307,7 +307,7 @@
     "warehouse": "London",
     "quantity_on_hand": 350,
     "reorder_point": 200,
-    "unit_cost": 22.50,
+    "unit_cost": 22.5,
     "location": "Warehouse B-16",
     "last_updated": "2025-09-27T13:20:00"
   },
@@ -326,7 +326,7 @@
   {
     "id": "28",
     "sku": "PSU-504",
-    "name": "Dual Output ±15V Power Supply",
+    "name": "Dual Output \u00b115V Power Supply",
     "category": "Power Supplies",
     "warehouse": "San Francisco",
     "quantity_on_hand": 190,
@@ -343,7 +343,7 @@
     "warehouse": "London",
     "quantity_on_hand": 145,
     "reorder_point": 120,
-    "unit_cost": 67.50,
+    "unit_cost": 67.5,
     "location": "Warehouse B-17",
     "last_updated": "2025-09-24T09:00:00"
   },
@@ -367,7 +367,7 @@
     "warehouse": "San Francisco",
     "quantity_on_hand": 95,
     "reorder_point": 80,
-    "unit_cost": 125.00,
+    "unit_cost": 125.0,
     "location": "Warehouse A-17",
     "last_updated": "2025-09-22T11:30:00"
   },
@@ -379,8 +379,116 @@
     "warehouse": "Tokyo",
     "quantity_on_hand": 75,
     "reorder_point": 100,
-    "unit_cost": 185.50,
+    "unit_cost": 185.5,
     "location": "Warehouse C-11",
     "last_updated": "2025-09-21T15:20:00"
+  },
+  {
+    "id": "33",
+    "sku": "WDG-001",
+    "name": "Industrial Widget Type A",
+    "category": "Actuators",
+    "warehouse": "San Francisco",
+    "quantity_on_hand": 120,
+    "reorder_point": 150,
+    "unit_cost": 42.5,
+    "location": "Warehouse A-20",
+    "last_updated": "2025-09-30T09:00:00"
+  },
+  {
+    "id": "34",
+    "sku": "WDG-001",
+    "name": "Industrial Widget Type A",
+    "category": "Actuators",
+    "warehouse": "London",
+    "quantity_on_hand": 80,
+    "reorder_point": 100,
+    "unit_cost": 42.5,
+    "location": "Warehouse B-14",
+    "last_updated": "2025-09-30T09:00:00"
+  },
+  {
+    "id": "35",
+    "sku": "BRG-102",
+    "name": "Steel Bearing Assembly",
+    "category": "Actuators",
+    "warehouse": "Tokyo",
+    "quantity_on_hand": 400,
+    "reorder_point": 120,
+    "unit_cost": 12.75,
+    "location": "Warehouse C-03",
+    "last_updated": "2025-09-30T09:00:00"
+  },
+  {
+    "id": "36",
+    "sku": "GSK-203",
+    "name": "High-Temperature Gasket",
+    "category": "Actuators",
+    "warehouse": "Tokyo",
+    "quantity_on_hand": 310,
+    "reorder_point": 250,
+    "unit_cost": 8.4,
+    "location": "Warehouse C-07",
+    "last_updated": "2025-09-30T09:00:00"
+  },
+  {
+    "id": "37",
+    "sku": "MTR-304",
+    "name": "Electric Motor 5HP",
+    "category": "Actuators",
+    "warehouse": "London",
+    "quantity_on_hand": 60,
+    "reorder_point": 20,
+    "unit_cost": 245.0,
+    "location": "Warehouse B-16",
+    "last_updated": "2025-09-30T09:00:00"
+  },
+  {
+    "id": "38",
+    "sku": "FLT-405",
+    "name": "Oil Filter Cartridge",
+    "category": "Actuators",
+    "warehouse": "London",
+    "quantity_on_hand": 380,
+    "reorder_point": 400,
+    "unit_cost": 6.25,
+    "location": "Warehouse B-18",
+    "last_updated": "2025-09-30T09:00:00"
+  },
+  {
+    "id": "39",
+    "sku": "VLV-506",
+    "name": "Pressure Relief Valve",
+    "category": "Actuators",
+    "warehouse": "San Francisco",
+    "quantity_on_hand": 90,
+    "reorder_point": 60,
+    "unit_cost": 64.9,
+    "location": "Warehouse A-21",
+    "last_updated": "2025-09-30T09:00:00"
+  },
+  {
+    "id": "40",
+    "sku": "SNR-420",
+    "name": "Temperature Sensor Module",
+    "category": "Sensors",
+    "warehouse": "San Francisco",
+    "quantity_on_hand": 140,
+    "reorder_point": 90,
+    "unit_cost": 31.2,
+    "location": "Warehouse A-22",
+    "last_updated": "2025-09-30T09:00:00"
+  },
+  {
+    "id": "41",
+    "sku": "CTL-330",
+    "name": "Logic Controller Board",
+    "category": "Controllers",
+    "warehouse": "Tokyo",
+    "quantity_on_hand": 150,
+    "reorder_point": 50,
+    "unit_cost": 118.0,
+    "location": "Warehouse C-09",
+    "last_updated": "2025-09-30T09:00:00"
   }
 ]
