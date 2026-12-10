@@ -35,5 +35,10 @@ recent_transactions = load_json_file('transactions.json')
 # Load purchase orders
 purchase_orders = load_json_file('purchase_orders.json')
 
+# Load suppliers and their per-SKU offers (price and lead time) for the restocking flow
+_supplier_data = load_json_file('suppliers.json')
+suppliers = _supplier_data['suppliers']
+supplier_offers = _supplier_data['offers']
+
 # All data is now loaded from JSON files in the data/ directory
 # This allows for easier maintenance and updates of the sample data

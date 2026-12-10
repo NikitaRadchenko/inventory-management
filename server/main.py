@@ -5,7 +5,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional
 from pydantic import BaseModel, Field
-from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders
+from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders, suppliers, supplier_offers
 
 app = FastAPI(title="Factory Inventory Management System")
 
@@ -92,9 +92,6 @@ class DemandForecast(BaseModel):
     forecasted_demand: int
     trend: str
     period: str
-    # Procurement price and supplier lead time, used by the restocking flow
-    unit_cost: Optional[float] = Field(None, gt=0)
-    lead_time_days: Optional[int] = Field(None, gt=0)
 
 class BacklogItem(BaseModel):
     id: str
@@ -126,9 +123,27 @@ class CreatePurchaseOrderRequest(BaseModel):
     expected_delivery_date: str
     notes: Optional[str] = None
 
+class Supplier(BaseModel):
+    id: str
+    name: str
+    country: str
+
+class SupplierOffer(BaseModel):
+    supplier_id: str
+    supplier_name: str
+    country: str
+    unit_cost: float
+    lead_time_days: int
+    # Weighted price/lead-time score (lower is better), see score_offers()
+    score: float
+    recommended: bool
+
 class RestockingRequestItem(BaseModel):
     sku: str
     quantity: int = Field(gt=0)
+    # The user's choice (the recommendation or a manual override); price and lead
+    # time are looked up server-side from this supplier's offer, never taken from the client
+    supplier_id: str
 
 class CreateRestockingOrderRequest(BaseModel):
     budget: float = Field(gt=0, allow_inf_nan=False)
@@ -138,7 +153,11 @@ class RestockingOrderItem(BaseModel):
     sku: str
     name: str
     quantity: int
+    supplier_id: str
+    supplier_name: str
+    # Quoted price and lead time, snapshotted from the supplier offer at order time
     unit_cost: float
+    lead_time_days: int
     line_total: float
 
 class RestockingOrder(BaseModel):
@@ -155,12 +174,12 @@ class RestockingOrder(BaseModel):
 class RestockingShortage(BaseModel):
     sku: str
     name: str
-    unit_cost: Optional[float] = None
-    lead_time_days: Optional[int] = None
     forecasted_demand: int
     on_hand: int
     outstanding: int
     shortage: int
+    recommended_supplier_id: Optional[str] = None
+    offers: List[SupplierOffer] = []
 
 # Submitted restocking orders (in memory only, kept separate from `orders` so
 # dashboard and report numbers are not affected)
@@ -172,6 +191,47 @@ def to_money(value) -> Decimal:
     """Convert a number to an exact Decimal rounded to cents.
     Going through str() avoids binary float artifacts such as 0.1 + 0.2."""
     return Decimal(str(value)).quantize(CENTS, rounding=ROUND_HALF_UP)
+
+# Supplier recommendation: each offer is scored against the other offers for the SAME SKU.
+# price and lead time are min-max normalised to 0..1 (0 = best offer for that SKU), then
+# combined; the lowest score wins. Price is weighted a little higher than speed.
+PRICE_WEIGHT = 0.6
+LEAD_TIME_WEIGHT = 0.4
+
+suppliers_by_id = {s["id"]: s for s in suppliers}
+
+def _normalise(value, low, high) -> float:
+    """0 for the best (lowest) value, 1 for the worst; 0 when all offers are equal."""
+    return 0.0 if high == low else (value - low) / (high - low)
+
+def score_offers(sku: str) -> list:
+    """All valid offers for a SKU with a score, sorted best first, exactly one marked recommended.
+    Ties on score are broken by lower price, then shorter lead time, then supplier id,
+    so the recommendation is deterministic."""
+    raw = [o for o in supplier_offers
+           if o["sku"] == sku and o["supplier_id"] in suppliers_by_id
+           and o["unit_cost"] > 0 and o["lead_time_days"] > 0]
+    if not raw:
+        return []
+    prices = [o["unit_cost"] for o in raw]
+    leads = [o["lead_time_days"] for o in raw]
+    scored = []
+    for o in raw:
+        supplier = suppliers_by_id[o["supplier_id"]]
+        score = (PRICE_WEIGHT * _normalise(o["unit_cost"], min(prices), max(prices))
+                 + LEAD_TIME_WEIGHT * _normalise(o["lead_time_days"], min(leads), max(leads)))
+        scored.append({
+            "supplier_id": o["supplier_id"],
+            "supplier_name": supplier["name"],
+            "country": supplier["country"],
+            "unit_cost": o["unit_cost"],
+            "lead_time_days": o["lead_time_days"],
+            "score": round(score, 4),
+            "recommended": False,
+        })
+    scored.sort(key=lambda o: (o["score"], o["unit_cost"], o["lead_time_days"], o["supplier_id"]))
+    scored[0]["recommended"] = True
+    return scored
 
 def compute_shortages() -> list:
     """Per forecast SKU: shortage = forecasted demand - stock on hand (all warehouses)
@@ -192,11 +252,12 @@ def compute_shortages() -> list:
         sku = forecast["item_sku"]
         stock = on_hand.get(sku, 0)
         pending = outstanding.get(sku, 0)
+        offers = score_offers(sku)
         result.append({
             "sku": sku,
             "name": forecast["item_name"],
-            "unit_cost": forecast.get("unit_cost"),
-            "lead_time_days": forecast.get("lead_time_days"),
+            "recommended_supplier_id": offers[0]["supplier_id"] if offers else None,
+            "offers": offers,
             "forecasted_demand": forecast["forecasted_demand"],
             "on_hand": stock,
             "outstanding": pending,
@@ -388,6 +449,11 @@ def get_monthly_trends():
     result.sort(key=lambda x: x['month'])
     return result
 
+@app.get("/api/suppliers", response_model=List[Supplier])
+def get_suppliers():
+    """Suppliers available for restocking"""
+    return suppliers
+
 @app.get("/api/restocking/shortages", response_model=List[RestockingShortage])
 def get_restocking_shortages():
     """Remaining shortage per forecast SKU, net of stock and outstanding restocking orders"""
@@ -402,10 +468,11 @@ def get_restocking_orders():
 def create_restocking_order(request: CreateRestockingOrderRequest):
     """Submit a restocking order.
 
-    Prices and lead times are always taken from demand_forecasts (the authoritative
-    procurement price for this MVP); client-supplied prices are never used, and the
-    inventory unit_cost field is ignored here.
-    Errors: 400 invalid request or over budget, 409 quantity exceeds remaining shortage.
+    Each item names the supplier chosen by the user. The unit price and lead time are
+    looked up from that supplier's offer for the SKU and stored on the line as the quote;
+    client-supplied prices are never used.
+    Errors: 400 invalid request, unknown SKU, supplier that does not offer the SKU, or
+    over budget; 409 quantity exceeds remaining shortage.
     """
     if not request.items:
         raise HTTPException(status_code=400, detail="Order must contain at least one item")
@@ -422,18 +489,22 @@ def create_restocking_order(request: CreateRestockingOrderRequest):
         forecast = forecasts.get(item.sku)
         if forecast is None:
             raise HTTPException(status_code=400, detail=f"Unknown SKU {item.sku}")
-        unit_cost = forecast.get("unit_cost")
-        lead_time = forecast.get("lead_time_days")
-        if not unit_cost or unit_cost <= 0 or not lead_time or lead_time <= 0:
-            raise HTTPException(status_code=400, detail=f"SKU {item.sku} has no valid price or lead time")
-        price = to_money(unit_cost)
+        offer = next((o for o in score_offers(item.sku) if o["supplier_id"] == item.supplier_id), None)
+        if offer is None:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Supplier {item.supplier_id} has no valid offer for SKU {item.sku}"
+            )
+        price = to_money(offer["unit_cost"])
         lines.append({
             "sku": item.sku,
             "name": forecast["item_name"],
             "quantity": item.quantity,
+            "supplier_id": offer["supplier_id"],
+            "supplier_name": offer["supplier_name"],
             "unit_cost": price,
             "line_total": price * item.quantity,
-            "lead_time_days": lead_time,
+            "lead_time_days": offer["lead_time_days"],
         })
 
     total_cost = sum((line["line_total"] for line in lines), Decimal("0"))
@@ -465,14 +536,17 @@ def create_restocking_order(request: CreateRestockingOrderRequest):
                     "sku": line["sku"],
                     "name": line["name"],
                     "quantity": line["quantity"],
+                    "supplier_id": line["supplier_id"],
+                    "supplier_name": line["supplier_name"],
                     "unit_cost": float(line["unit_cost"]),
+                    "lead_time_days": line["lead_time_days"],
                     "line_total": float(line["line_total"]),
                 }
                 for line in lines
             ],
             "total_cost": float(total_cost),
             "budget": request.budget,
-            # The order arrives when its slowest item arrives
+            # The order arrives when its slowest line (given each line's chosen supplier) arrives
             "lead_time_days": lead_time_days,
             "order_date": now.isoformat(),
             "expected_delivery": (now + timedelta(days=lead_time_days)).isoformat(),

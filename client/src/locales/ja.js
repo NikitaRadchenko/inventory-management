@@ -137,6 +137,9 @@ export default {
       leadTime: 'リードタイム',
       expectedDelivery: '納品予定日',
       days: '{count}日',
+      suppliers: 'サプライヤー',
+      supplier: 'サプライヤー',
+      quotedPrice: '見積単価',
       empty: '発注済みの補充注文はありません'
     }
   },
@@ -155,7 +158,27 @@ export default {
       unitCost: '単価 (USD)',
       quantity: '数量',
       lineTotal: '小計 (USD)',
-      leadTime: 'リードタイム（日）'
+      leadTime: 'リードタイム（日）',
+      supplier: 'サプライヤー'
+    },
+    supplier: {
+      compare: '比較',
+      hideCompare: '閉じる',
+      recommended: '推奨',
+      manual: '手動選択',
+      select: '選択',
+      selected: '選択中',
+      useRecommended: '推奨に戻す',
+      comparisonTitle: '{sku} のサプライヤー',
+      noOffers: '利用可能なサプライヤーがありません',
+      scoreHelp: 'スコアは価格とリードタイムのバランスを示します（価格を重視）。低いほど良好です。',
+      table: {
+        supplier: 'サプライヤー',
+        country: '国',
+        unitCost: '単価 (USD)',
+        leadTime: 'リードタイム（日）',
+        score: 'スコア'
+      }
     },
     orderTotal: '発注合計 (USD)',
     remainingBudget: '残り予算 (USD)',
