@@ -73,6 +73,7 @@
                 <th>{{ t('restocking.table.item') }}</th>
                 <th>{{ t('restocking.table.sku') }}</th>
                 <th class="num">{{ t('restocking.table.shortage') }}</th>
+                <th class="col-supplier">{{ t('restocking.table.supplier') }}</th>
                 <th class="num">{{ t('restocking.table.unitCost') }}</th>
                 <th class="num">{{ t('restocking.table.quantity') }}</th>
                 <th class="num">{{ t('restocking.table.lineTotal') }}</th>
@@ -80,27 +81,97 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="row in candidates" :key="row.sku">
-                <td><strong>{{ translateProductName(row.name) }}</strong></td>
-                <td>{{ row.sku }}</td>
-                <td class="num">{{ row.shortage.toLocaleString() }}</td>
-                <td class="num">{{ formatUsd(row.unit_cost) }}</td>
-                <td class="num">
-                  <input
-                    class="qty-input"
-                    type="number"
-                    min="0"
-                    step="1"
-                    :value="quantities[row.sku]"
-                    @input="onQuantityInput(row, $event)"
-                  />
-                  <div v-if="capNotes[row.sku]" class="cap-note">
-                    {{ t(capNotes[row.sku].type === 'shortage' ? 'restocking.cappedByShortage' : 'restocking.cappedByBudget', { max: capNotes[row.sku].max }) }}
-                  </div>
-                </td>
-                <td class="num">{{ formatUsd(lineCents(row) / 100) }}</td>
-                <td class="num">{{ row.lead_time_days }}</td>
-              </tr>
+              <template v-for="row in candidates" :key="row.sku">
+                <tr>
+                  <td><strong>{{ translateProductName(row.name) }}</strong></td>
+                  <td>{{ row.sku }}</td>
+                  <td class="num">{{ row.shortage.toLocaleString() }}</td>
+                  <td class="col-supplier">
+                    <select
+                      class="supplier-select"
+                      :value="selectedOffer(row).supplier_id"
+                      @change="onSupplierChange(row, $event.target.value)"
+                    >
+                      <option
+                        v-for="offer in validOffers(row)"
+                        :key="offer.supplier_id"
+                        :value="offer.supplier_id"
+                      >
+                        {{ offer.supplier_name }} - {{ formatUsd(offer.unit_cost) }} - {{ offer.lead_time_days }}d{{ isRecommended(row, offer) ? ' (' + t('restocking.supplier.recommended') + ')' : '' }}
+                      </option>
+                    </select>
+                    <div class="supplier-actions">
+                      <template v-if="isManual(row)">
+                        <span class="manual-tag">{{ t('restocking.supplier.manual') }}</span>
+                        <button type="button" class="link-btn" @click="onSupplierChange(row, recommendedOffer(row).supplier_id)">
+                          {{ t('restocking.supplier.useRecommended') }}
+                        </button>
+                      </template>
+                      <!-- The closed select truncates its label, so state the recommendation explicitly -->
+                      <span v-else class="recommended-tag">{{ t('restocking.supplier.recommended') }}</span>
+                      <button type="button" class="link-btn" @click="toggleExpanded(row.sku)">
+                        {{ expanded[row.sku] ? t('restocking.supplier.hideCompare') : t('restocking.supplier.compare') }}
+                      </button>
+                    </div>
+                  </td>
+                  <td class="num">{{ formatUsd(selectedOffer(row).unit_cost) }}</td>
+                  <td class="num">
+                    <input
+                      class="qty-input"
+                      type="number"
+                      min="0"
+                      step="1"
+                      :value="quantities[row.sku]"
+                      @input="onQuantityInput(row, $event)"
+                    />
+                    <div v-if="capNotes[row.sku]" class="cap-note">
+                      {{ t(capNotes[row.sku].type === 'shortage' ? 'restocking.cappedByShortage' : 'restocking.cappedByBudget', { max: capNotes[row.sku].max }) }}
+                    </div>
+                  </td>
+                  <td class="num">{{ formatUsd(lineCents(row) / 100) }}</td>
+                  <td class="num">{{ selectedOffer(row).lead_time_days }}</td>
+                </tr>
+                <tr v-if="expanded[row.sku]" class="compare-row">
+                  <td colspan="8">
+                    <div class="compare-title">{{ t('restocking.supplier.comparisonTitle', { sku: row.sku }) }}</div>
+                    <table class="compare-table">
+                      <thead>
+                        <tr>
+                          <th>{{ t('restocking.supplier.table.supplier') }}</th>
+                          <th>{{ t('restocking.supplier.table.country') }}</th>
+                          <th class="num">{{ t('restocking.supplier.table.unitCost') }}</th>
+                          <th class="num">{{ t('restocking.supplier.table.leadTime') }}</th>
+                          <th class="num">{{ t('restocking.supplier.table.score') }}</th>
+                          <th></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr
+                          v-for="offer in validOffers(row)"
+                          :key="offer.supplier_id"
+                          :class="{ 'selected-offer': offer.supplier_id === selectedOffer(row).supplier_id }"
+                        >
+                          <td>
+                            {{ offer.supplier_name }}
+                            <span v-if="isRecommended(row, offer)" class="badge success">{{ t('restocking.supplier.recommended') }}</span>
+                          </td>
+                          <td>{{ offer.country }}</td>
+                          <td class="num">{{ formatUsd(offer.unit_cost) }}</td>
+                          <td class="num">{{ offer.lead_time_days }}</td>
+                          <td class="num">{{ offer.score }}</td>
+                          <td class="num">
+                            <strong v-if="offer.supplier_id === selectedOffer(row).supplier_id">{{ t('restocking.supplier.selected') }}</strong>
+                            <button v-else type="button" class="link-btn" @click="onSupplierChange(row, offer.supplier_id)">
+                              {{ t('restocking.supplier.select') }}
+                            </button>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                    <div class="compare-help">{{ t('restocking.supplier.scoreHelp') }}</div>
+                  </td>
+                </tr>
+              </template>
             </tbody>
           </table>
         </div>
@@ -135,20 +206,42 @@ export default {
     // Restocking money is always USD; never use the JPY conversion
     const formatUsd = (amount) => formatCurrencyWithDecimals(amount, 'USD', 2)
 
-    // Unit cost in integer cents; all math below uses cents to avoid float drift
-    const costCents = (row) => Math.round(row.unit_cost * 100)
+    const selectedSuppliers = reactive({}) // sku -> chosen supplier_id
+    const expanded = reactive({}) // sku -> comparison row open
 
-    // Ranked candidates: shortage desc, tie-break by sku
+    // Only offers with a usable price can be ordered
+    const validOffers = (row) =>
+      (row.offers || []).filter(o => Number.isFinite(o.unit_cost) && o.unit_cost > 0)
+
+    // Offers arrive best-first from the server; the recommendation is never recomputed here
+    const recommendedOffer = (row) => {
+      const offers = validOffers(row)
+      return offers.find(o => o.supplier_id === row.recommended_supplier_id) || offers[0]
+    }
+    const selectedOffer = (row) => {
+      const offers = validOffers(row)
+      return offers.find(o => o.supplier_id === selectedSuppliers[row.sku]) || recommendedOffer(row)
+    }
+    const isRecommended = (row, offer) => offer.supplier_id === recommendedOffer(row).supplier_id
+    const isManual = (row) => selectedOffer(row).supplier_id !== recommendedOffer(row).supplier_id
+    const toggleExpanded = (sku) => { expanded[sku] = !expanded[sku] }
+
+    // Unit cost of the selected offer in integer cents; all math below uses cents to avoid float drift
+    const costCents = (row) => Math.round(selectedOffer(row).unit_cost * 100)
+
+    // Ranked candidates: shortage desc, tie-break by sku. Rows without a valid offer cannot be ordered.
     const candidates = computed(() => {
       return shortages.value
-        .filter(r => r.shortage > 0 && Number.isFinite(r.unit_cost) && r.unit_cost > 0)
+        .filter(r => r.shortage > 0 && validOffers(r).length > 0)
         .slice()
         .sort((a, b) => (b.shortage - a.shortage) || (a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : 0))
     })
 
-    // Max = cost of every candidate at full shortage, rounded up to next 1000 USD (min 1000)
+    // Max = cost of every candidate at full shortage using the RECOMMENDED offer price,
+    // rounded up to next 1000 USD (min 1000). Independent of manual supplier choices.
     const maxBudget = computed(() => {
-      const cents = candidates.value.reduce((sum, r) => sum + costCents(r) * r.shortage, 0)
+      const cents = candidates.value.reduce(
+        (sum, r) => sum + Math.round(recommendedOffer(r).unit_cost * 100) * r.shortage, 0)
       return Math.max(STEP, Math.ceil(cents / 100 / STEP) * STEP)
     })
 
@@ -161,12 +254,13 @@ export default {
     const orderLeadTime = computed(() => {
       const days = candidates.value
         .filter(r => (quantities[r.sku] || 0) > 0)
-        .map(r => r.lead_time_days)
+        .map(r => selectedOffer(r).lead_time_days)
       return days.length ? Math.max(...days) : null
     })
 
-    // Greedy fill in rank order: full shortage if it fits the remaining budget,
-    // else the largest affordable partial quantity, else 0. Discards manual edits.
+    // Greedy fill in rank order using each row's CURRENTLY SELECTED supplier price:
+    // full shortage if it fits the remaining budget, else the largest affordable partial
+    // quantity, else 0. Discards manual quantity edits but keeps supplier choices.
     const recompute = () => {
       let remaining = budgetCents.value
       for (const key of Object.keys(capNotes)) delete capNotes[key]
@@ -181,6 +275,23 @@ export default {
         }
         quantities[row.sku] = qty
         remaining -= unit * qty
+      }
+    }
+
+    // A different supplier means a different unit cost, so the existing quantity may no
+    // longer fit the budget. Keep it if it still fits; otherwise reduce to the largest
+    // affordable quantity (same behaviour as a manual quantity edit).
+    const onSupplierChange = (row, supplierId) => {
+      selectedSuppliers[row.sku] = supplierId
+      delete capNotes[row.sku]
+      const otherCents = totalCents.value - lineCents(row) // other rows are unaffected
+      const room = budgetCents.value - otherCents
+      const unit = costCents(row)
+      const qty = quantities[row.sku] || 0
+      if (qty * unit > room) {
+        const cap = Math.max(0, Math.min(row.shortage, Math.floor(room / unit)))
+        quantities[row.sku] = cap
+        capNotes[row.sku] = { type: 'budget', max: cap }
       }
     }
 
@@ -214,7 +325,18 @@ export default {
       try {
         if (initial) loading.value = true
         error.value = null
-        shortages.value = await api.getRestockingShortages()
+        const data = await api.getRestockingShortages()
+        // Preserve manual supplier choices across reloads (e.g. after placing an order) when
+        // that supplier still offers the SKU; otherwise fall back to the recommendation.
+        const previous = { ...selectedSuppliers }
+        for (const key of Object.keys(selectedSuppliers)) delete selectedSuppliers[key]
+        for (const row of data) {
+          const chosen = previous[row.sku]
+          if (chosen && (row.offers || []).some(o => o.supplier_id === chosen)) {
+            selectedSuppliers[row.sku] = chosen
+          }
+        }
+        shortages.value = data
         const max = maxBudget.value
         if (initial) {
           budget.value = Math.min(max, Math.round(max * 0.5 / STEP) * STEP)
@@ -243,7 +365,7 @@ export default {
       try {
         const items = candidates.value
           .filter(r => quantities[r.sku] > 0)
-          .map(r => ({ sku: r.sku, quantity: quantities[r.sku] }))
+          .map(r => ({ sku: r.sku, quantity: quantities[r.sku], supplier_id: selectedOffer(r).supplier_id }))
         success.value = await api.createRestockingOrder({ budget: budget.value, items })
         // Reload so outstanding quantities drop and the same shortage isn't recommended twice
         await loadShortages()
@@ -279,6 +401,14 @@ export default {
       canPlaceOrder,
       formatUsd,
       lineCents,
+      expanded,
+      validOffers,
+      recommendedOffer,
+      selectedOffer,
+      isRecommended,
+      isManual,
+      toggleExpanded,
+      onSupplierChange,
       onBudgetInput,
       onQuantityInput,
       placeOrder
@@ -436,5 +566,91 @@ export default {
   background: #fef2f2;
   border: 1px solid #ef4444;
   color: #991b1b;
+}
+.col-supplier {
+  min-width: 260px;
+  width: 260px;
+}
+
+.supplier-select {
+  width: 250px;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: white;
+  color: #0f172a;
+  font-size: 0.813rem;
+}
+
+.supplier-select:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+}
+
+.supplier-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+}
+
+.manual-tag {
+  padding: 0.0625rem 0.375rem;
+  border-radius: 4px;
+  background: #f1f5f9;
+  color: #475569;
+  font-weight: 500;
+}
+
+.recommended-tag {
+  padding: 0.0625rem 0.375rem;
+  border-radius: 4px;
+  background: #dcfce7;
+  color: #166534;
+  font-weight: 500;
+}
+
+.link-btn {
+  padding: 0;
+  background: none;
+  border: none;
+  color: #3b82f6;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  color: #2563eb;
+  text-decoration: underline;
+}
+
+.compare-row > td {
+  background: #f8fafc;
+  padding: 0.75rem 1rem;
+}
+
+.compare-title {
+  font-size: 0.813rem;
+  font-weight: 600;
+  color: #0f172a;
+  margin-bottom: 0.5rem;
+}
+
+.compare-table {
+  width: 100%;
+  font-size: 0.813rem;
+  background: white;
+}
+
+.compare-table .selected-offer td {
+  background: #eff6ff;
+}
+
+.compare-help {
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
+  color: #64748b;
 }
 </style>

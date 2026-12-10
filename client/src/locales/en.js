@@ -137,6 +137,9 @@ export default {
       leadTime: 'Lead Time',
       expectedDelivery: 'Expected Delivery',
       days: '{count} days',
+      suppliers: 'Suppliers',
+      supplier: 'Supplier',
+      quotedPrice: 'Quoted price',
       empty: 'No restocking orders submitted yet'
     }
   },
@@ -155,7 +158,27 @@ export default {
       unitCost: 'Unit Cost (USD)',
       quantity: 'Quantity',
       lineTotal: 'Line Total (USD)',
-      leadTime: 'Lead Time (days)'
+      leadTime: 'Lead Time (days)',
+      supplier: 'Supplier'
+    },
+    supplier: {
+      compare: 'Compare',
+      hideCompare: 'Hide',
+      recommended: 'Recommended',
+      manual: 'Manual choice',
+      select: 'Select',
+      selected: 'Selected',
+      useRecommended: 'Use recommended',
+      comparisonTitle: 'Suppliers for {sku}',
+      noOffers: 'No suppliers available',
+      scoreHelp: 'Score balances price and lead time (price counts for more). Lower is better.',
+      table: {
+        supplier: 'Supplier',
+        country: 'Country',
+        unitCost: 'Unit Cost (USD)',
+        leadTime: 'Lead Time (days)',
+        score: 'Score'
+      }
     },
     orderTotal: 'Order Total (USD)',
     remainingBudget: 'Remaining Budget (USD)',

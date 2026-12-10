@@ -91,6 +91,7 @@
                 <th class="col-order-number">{{ t('orders.submittedOrders.orderNumber') }}</th>
                 <th class="col-date">{{ t('orders.submittedOrders.submitted') }}</th>
                 <th class="col-items">{{ t('orders.submittedOrders.items') }}</th>
+                <th class="col-suppliers">{{ t('orders.submittedOrders.suppliers') }}</th>
                 <th class="col-value">{{ t('orders.submittedOrders.total') }}</th>
                 <th class="col-status">{{ t('orders.submittedOrders.leadTime') }}</th>
                 <th class="col-date">{{ t('orders.submittedOrders.expectedDelivery') }}</th>
@@ -105,14 +106,18 @@
                     <summary class="items-summary">
                       {{ t('orders.itemsCount', { count: order.items.length }) }}
                     </summary>
-                    <div class="items-dropdown">
+                    <div class="items-dropdown items-dropdown-inline">
                       <div v-for="item in order.items" :key="item.sku" class="item-entry">
                         <span class="item-name">{{ item.sku }} - {{ translateProductName(item.name) }}</span>
                         <span class="item-meta">{{ t('orders.quantity') }}: {{ item.quantity }}</span>
+                        <span class="item-meta">{{ t('orders.submittedOrders.supplier') }}: {{ item.supplier_name }}</span>
+                        <span class="item-meta">{{ t('orders.submittedOrders.quotedPrice') }}: {{ formatUsd(item.unit_cost) }}</span>
+                        <span class="item-meta">{{ t('orders.submittedOrders.days', { count: item.lead_time_days }) }}</span>
                       </div>
                     </div>
                   </details>
                 </td>
+                <td class="col-suppliers">{{ supplierNames(order) }}</td>
                 <td class="col-value"><strong>{{ formatUsd(order.total_cost) }}</strong></td>
                 <td class="col-status">{{ t('orders.submittedOrders.days', { count: order.lead_time_days }) }}</td>
                 <td class="col-date">{{ formatDate(order.expected_delivery) }}</td>
@@ -151,6 +156,12 @@ export default {
 
     // Restocking amounts are always USD, never converted
     const formatUsd = (amount) => formatCurrencyWithDecimals(amount, 'USD', 2)
+
+    // Distinct supplier names across an order's lines, shown as-is (not translated)
+    const supplierNames = (order) => {
+      const names = (order.items || []).map(i => i.supplier_name).filter(Boolean)
+      return [...new Set(names)].join(', ')
+    }
 
     const loadRestockingOrders = async () => {
       try {
@@ -239,6 +250,7 @@ export default {
       restockingLoading,
       restockingError,
       formatUsd,
+      supplierNames,
       translateProductName,
       translateCustomerName
     }
@@ -264,6 +276,11 @@ export default {
 
 .col-items {
   width: 200px;
+}
+
+.col-suppliers {
+  width: 170px;
+  overflow-wrap: anywhere;
 }
 
 .col-status {
@@ -327,6 +344,15 @@ export default {
   z-index: 10;
   min-width: 300px;
   max-width: 400px;
+}
+
+/* Submitted Orders list few rows, and the absolute popover is clipped by the table
+   container's overflow, hiding the supplier details. Render these lines in flow instead. */
+.items-dropdown-inline {
+  position: static;
+  min-width: 0;
+  max-width: none;
+  box-shadow: none;
 }
 
 .item-entry {

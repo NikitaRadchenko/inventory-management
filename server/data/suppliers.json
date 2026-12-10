@@ -1,0 +1,193 @@
+{
+  "suppliers": [
+    {
+      "id": "SUP-001",
+      "name": "Kanto Precision Parts",
+      "country": "Japan"
+    },
+    {
+      "id": "SUP-002",
+      "name": "Rhein Industrial Supply",
+      "country": "Germany"
+    },
+    {
+      "id": "SUP-003",
+      "name": "Pacific Rim Components",
+      "country": "Singapore"
+    },
+    {
+      "id": "SUP-004",
+      "name": "Great Lakes Seals & Filters",
+      "country": "United States"
+    },
+    {
+      "id": "SUP-005",
+      "name": "Shenzhen Sensortech",
+      "country": "China"
+    }
+  ],
+  "offers": [
+    {
+      "sku": "WDG-001",
+      "supplier_id": "SUP-004",
+      "unit_cost": 41.2,
+      "lead_time_days": 12
+    },
+    {
+      "sku": "WDG-001",
+      "supplier_id": "SUP-001",
+      "unit_cost": 46.8,
+      "lead_time_days": 8
+    },
+    {
+      "sku": "WDG-001",
+      "supplier_id": "SUP-003",
+      "unit_cost": 39.9,
+      "lead_time_days": 21
+    },
+    {
+      "sku": "BRG-102",
+      "supplier_id": "SUP-002",
+      "unit_cost": 12.75,
+      "lead_time_days": 10
+    },
+    {
+      "sku": "BRG-102",
+      "supplier_id": "SUP-004",
+      "unit_cost": 13.4,
+      "lead_time_days": 6
+    },
+    {
+      "sku": "BRG-102",
+      "supplier_id": "SUP-003",
+      "unit_cost": 11.2,
+      "lead_time_days": 19
+    },
+    {
+      "sku": "GSK-203",
+      "supplier_id": "SUP-004",
+      "unit_cost": 8.4,
+      "lead_time_days": 7
+    },
+    {
+      "sku": "GSK-203",
+      "supplier_id": "SUP-002",
+      "unit_cost": 8.1,
+      "lead_time_days": 5
+    },
+    {
+      "sku": "GSK-203",
+      "supplier_id": "SUP-003",
+      "unit_cost": 7.6,
+      "lead_time_days": 16
+    },
+    {
+      "sku": "MTR-304",
+      "supplier_id": "SUP-002",
+      "unit_cost": 245.0,
+      "lead_time_days": 21
+    },
+    {
+      "sku": "MTR-304",
+      "supplier_id": "SUP-001",
+      "unit_cost": 268.0,
+      "lead_time_days": 12
+    },
+    {
+      "sku": "MTR-304",
+      "supplier_id": "SUP-003",
+      "unit_cost": 229.0,
+      "lead_time_days": 30
+    },
+    {
+      "sku": "FLT-405",
+      "supplier_id": "SUP-004",
+      "unit_cost": 6.0,
+      "lead_time_days": 5
+    },
+    {
+      "sku": "FLT-405",
+      "supplier_id": "SUP-002",
+      "unit_cost": 6.8,
+      "lead_time_days": 4
+    },
+    {
+      "sku": "FLT-405",
+      "supplier_id": "SUP-003",
+      "unit_cost": 5.4,
+      "lead_time_days": 14
+    },
+    {
+      "sku": "VLV-506",
+      "supplier_id": "SUP-002",
+      "unit_cost": 68.9,
+      "lead_time_days": 12
+    },
+    {
+      "sku": "VLV-506",
+      "supplier_id": "SUP-001",
+      "unit_cost": 66.5,
+      "lead_time_days": 7
+    },
+    {
+      "sku": "VLV-506",
+      "supplier_id": "SUP-003",
+      "unit_cost": 63.9,
+      "lead_time_days": 20
+    },
+    {
+      "sku": "PSU-501",
+      "supplier_id": "SUP-001",
+      "unit_cost": 18.99,
+      "lead_time_days": 9
+    },
+    {
+      "sku": "PSU-501",
+      "supplier_id": "SUP-002",
+      "unit_cost": 20.5,
+      "lead_time_days": 6
+    },
+    {
+      "sku": "PSU-501",
+      "supplier_id": "SUP-005",
+      "unit_cost": 17.4,
+      "lead_time_days": 16
+    },
+    {
+      "sku": "SNR-420",
+      "supplier_id": "SUP-001",
+      "unit_cost": 31.2,
+      "lead_time_days": 8
+    },
+    {
+      "sku": "SNR-420",
+      "supplier_id": "SUP-002",
+      "unit_cost": 33.9,
+      "lead_time_days": 6
+    },
+    {
+      "sku": "SNR-420",
+      "supplier_id": "SUP-005",
+      "unit_cost": 28.7,
+      "lead_time_days": 18
+    },
+    {
+      "sku": "CTL-330",
+      "supplier_id": "SUP-001",
+      "unit_cost": 118.0,
+      "lead_time_days": 15
+    },
+    {
+      "sku": "CTL-330",
+      "supplier_id": "SUP-002",
+      "unit_cost": 127.5,
+      "lead_time_days": 9
+    },
+    {
+      "sku": "CTL-330",
+      "supplier_id": "SUP-005",
+      "unit_cost": 109.0,
+      "lead_time_days": 24
+    }
+  ]
+}
